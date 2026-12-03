@@ -22,7 +22,8 @@ window.__ModuleLoader__.load({
     const POLL_DELAY_MS = 250
 
     const EN = {
-      button: 'AGENTS.md and skills',
+      button: 'Skills',
+      buttonHint: 'AGENTS.md files and skills this workspace loads',
       title: 'Agent files',
       subtitle: '{count} instructions · {skills} skills',
       close: 'Close',
@@ -71,7 +72,8 @@ window.__ModuleLoader__.load({
     }
 
     const IT = {
-      button: 'AGENTS.md e skill',
+      button: 'Skill',
+      buttonHint: 'File AGENTS.md e skill caricate da questo workspace',
       title: 'File degli agenti',
       subtitle: '{count} istruzioni · {skills} skill',
       close: 'Chiudi',
@@ -121,10 +123,12 @@ window.__ModuleLoader__.load({
 
     const styles = {
       button: {
-        display: 'grid', placeItems: 'center', flex: 'none', width: '28px', height: '28px',
-        border: 'none', borderRadius: '999px', background: 'var(--dsw-specific-selector)',
-        color: 'var(--dsw-alias-label-primary)', cursor: 'pointer', padding: 0,
+        display: 'inline-flex', alignItems: 'center', gap: '6px', flex: 'none',
+        height: '28px', padding: '0 10px', border: 'none', borderRadius: '999px',
+        background: 'var(--dsw-specific-selector)', color: 'var(--dsw-alias-label-primary)',
+        cursor: 'pointer', font: 'inherit', fontSize: '12px', lineHeight: '16px', fontWeight: 500,
       },
+      buttonText: { pointerEvents: 'none' },
       buttonActive: { outline: '1px solid var(--dsw-alias-border-l2)' },
       panel: {
         position: 'fixed', zIndex: 70, display: 'flex', flexDirection: 'column',
@@ -330,18 +334,21 @@ window.__ModuleLoader__.load({
       return launcher.state
     }
 
-    /** The row glyph used by the composer control: a document with lines. */
-    function FileGlyph(props) {
+    /** The control's glyph: a robot head, matching the bundle icon. */
+    function RobotGlyph() {
       return h('svg', {
-        width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true',
-        style: { display: 'block', transform: props?.active === true ? 'none' : 'none' },
+        width: 15, height: 15, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true',
+        style: { display: 'block', flex: 'none' },
       },
-      h('path', {
-        d: 'M4 1.5h5.2L13 5.3V14a.5.5 0 0 1-.5.5h-8a.5.5 0 0 1-.5-.5V2a.5.5 0 0 1 .5-.5Z',
-        stroke: 'currentColor', strokeWidth: 1.2, strokeLinejoin: 'round',
+      h('rect', {
+        x: 2.2, y: 5.4, width: 11.6, height: 8, rx: 2.4,
+        stroke: 'currentColor', strokeWidth: 1.3,
       }),
-      h('path', { d: 'M9 1.7V5.5h3.8', stroke: 'currentColor', strokeWidth: 1.2, strokeLinejoin: 'round' }),
-      h('path', { d: 'M5.8 8.4h4.4M5.8 10.8h3.2', stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round' }))
+      h('path', { d: 'M8 5.4V2.8', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round' }),
+      h('circle', { cx: 8, cy: 2, r: 1, fill: 'currentColor' }),
+      h('circle', { cx: 5.9, cy: 9.2, r: 1, fill: 'currentColor' }),
+      h('circle', { cx: 10.1, cy: 9.2, r: 1, fill: 'currentColor' }),
+      h('path', { d: 'M6.4 11.2h3.2', stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round' }))
     }
 
     /** The refresh glyph. */
@@ -410,10 +417,9 @@ window.__ModuleLoader__.load({
           return h('button', {
             type: 'button',
             'data-agent-files-button': '',
-            'aria-label': t('button'),
             'aria-haspopup': 'dialog',
             'aria-expanded': active,
-            title: t('button'),
+            title: t('buttonHint'),
             style: active
               ? { ...styles.button, ...styles.buttonActive, background: 'var(--dsw-alias-interactive-bg-hover-solid)' }
               : styles.button,
@@ -425,7 +431,7 @@ window.__ModuleLoader__.load({
                 anchor: { left: rect.left, top: rect.top, bottom: rect.bottom },
               })
             },
-          }, h(FileGlyph, { active }))
+          }, h(RobotGlyph), h('span', { style: styles.buttonText }, t('button')))
         }
 
         /** The popover: instruction chain, skills, editor and skill creation. */

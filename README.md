@@ -1,7 +1,8 @@
 # @local/agent-files
 
-A control in the composer's tool row, immediately after **Add files** and the
-mode chips, that opens everything the current workspace loads for the agent:
+A **Skills** control — a robot glyph with the word *Skills* — in the composer's
+tool row, immediately after **Add files** and the mode chips. It opens
+everything the current workspace loads for the agent:
 
 - the **AGENTS.md chain** — the user-global file in `$DSH_HOME` and
   `$DSH_AGENTS_HOME`, then `AGENTS.md`, `CLAUDE.md`, `AGENTS.local.md` and
