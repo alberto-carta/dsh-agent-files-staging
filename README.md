@@ -70,7 +70,8 @@ A row does not reflect a profile that reconfigures
 ## Verify
 
 ```sh
-npm test          # 11 unit tests over discovery, confinement, versions, skills
+npm test          # 19 tests: unit discovery/confinement/version/skill cases,
+                  # then route integration cases driven through apply()
 ```
 
 In the running Web GUI, the control appears beside **Add files** whenever the

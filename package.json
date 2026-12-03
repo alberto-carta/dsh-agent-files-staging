@@ -35,6 +35,6 @@
     }
   },
   "scripts": {
-    "test": "node --test --test-concurrency=1 test/agent-files.test.mjs"
+    "test": "node --test --test-concurrency=1 test/*.test.mjs"
   }
 }

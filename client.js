@@ -370,16 +370,8 @@ window.__ModuleLoader__.load({
         const skills = ctx.remote.skills
         const launcher = createLauncher()
 
-        // The spin keyframes: one component-owned stylesheet, removed on unload.
-        ctx.effect(() => {
-          const element = document.createElement('style')
-          element.setAttribute('data-agent-files', '')
-          element.textContent = '@keyframes agent-files-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}'
-          document.head.appendChild(element)
-          return () => {
-            element.remove()
-          }
-        }, 'agent-files: stylesheet')
+        /** The spin keyframes, rendered as a component-owned element. */
+        const KEYFRAMES = '@keyframes agent-files-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}'
 
         /** Read the session's skill catalog, optionally waiting for one entry. */
         const readSkills = async (sessionId, expect) => {
@@ -515,6 +507,38 @@ window.__ModuleLoader__.load({
           }, [open, state.anchor, state.nonce])
 
           const dirty = mode === 'editor' && editor !== null && editor.dirty === true
+
+          // The card takes focus on open and gives it back to the opener on close.
+          const previousFocus = React.useRef(null)
+          React.useEffect(() => {
+            if (!open) return undefined
+            previousFocus.current = document.activeElement
+            const timer = window.setTimeout(() => {
+              if (panelRef.current !== null && typeof panelRef.current.focus === 'function') {
+                panelRef.current.focus()
+              }
+            }, 0)
+            return () => {
+              window.clearTimeout(timer)
+              const previous = previousFocus.current
+              if (previous !== null && previous !== undefined && typeof previous.focus === 'function') {
+                try {
+                  previous.focus()
+                } catch {
+                  // The opener is gone.
+                }
+              }
+            }
+          }, [open])
+
+          // The editor focuses its textarea as soon as it appears.
+          const textareaRef = React.useRef(null)
+          React.useEffect(() => {
+            if (mode !== 'editor') return
+            if (textareaRef.current !== null && typeof textareaRef.current.focus === 'function') {
+              textareaRef.current.focus()
+            }
+          }, [mode])
 
           const close = React.useCallback(() => {
             if (dirty) {
@@ -797,6 +821,7 @@ window.__ModuleLoader__.load({
                 h('div', { style: styles.rowPath, title: editor.path }, pathLabel(editor.path))),
               editor.missing === true ? h('p', { style: styles.hint }, t('newFile')) : null,
               h('textarea', {
+                ref: textareaRef,
                 style: { ...styles.textarea, minHeight: `${Math.max(180, (placement.maxHeight ?? 400) - 190)}px` },
                 value: editor.content,
                 spellCheck: false,
@@ -957,6 +982,7 @@ window.__ModuleLoader__.load({
               if (event.target === event.currentTarget) event.preventDefault()
             },
           },
+          h('style', { key: 'agent-files-keyframes' }, KEYFRAMES),
           h('div', { style: styles.head },
             h('div', { style: styles.headText },
               h('span', { style: styles.title }, mode === 'create' ? t('newSkillTitle') : t('title')),
