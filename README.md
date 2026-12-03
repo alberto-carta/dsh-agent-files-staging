@@ -17,13 +17,16 @@ Every row shows its path, a scope badge (`workspace`, `project`, `user`,
 |---|---|
 | **Open** | Opens the file in the right sidebar's preview tab. |
 | **Edit** | Opens a built-in editor in the popover; **Save** writes the file back. |
-| **Create** | On a missing `AGENTS.md`/`CLAUDE.md` candidate, opens the editor on an empty buffer; saving creates the file. |
+| **Create** | On a missing candidate row (workspace files and the two user-global `AGENTS.md`), opens the editor on an empty buffer; saving creates the file. |
+| **Discard changes** | In the editor, arms on the first press and reloads the file from disk on the second. |
+| **Reload from disk** | Offered after a detected concurrent edit; **Overwrite anyway** is the explicit alternative. |
 
 The header carries a **Refresh** button that re-reads the instruction chain and
-re-asks the session's skill catalog. The Skills section carries **New skill**,
-which writes `<location>/<name>/SKILL.md` with the frontmatter the filesystem
-skill provider parses, refreshes the catalog until the new skill appears, and
-opens it in the editor.
+re-asks the session's skill catalog. The subtitle always names the workspace the
+panel is describing. The Skills section carries **New skill**, which writes
+`<location>/<name>/SKILL.md` with the frontmatter the filesystem skill provider
+parses, waits for the catalog to list it, then returns to the list with the new
+row highlighted — or says plainly that the watcher has not listed it yet.
 
 ## How it is wired
 
@@ -55,6 +58,16 @@ A row does not reflect a profile that reconfigures
 `@deepseek-ai/dsh-agent-instructions` (`instructionFileCandidates`,
 `projectRootMarkers`) or adds `customSkillDirs` to
 `@deepseek-ai/dsh-skill-filesystem`; those overrides are not read.
+
+## Behaviour notes
+
+- The popover stays anchored to the control while the viewport changes; it opens
+  above the control and drops below it when there is no room above.
+- The trigger, `Escape` and an outside press all refuse to discard unsaved editor
+  text and say so; only **Save** or the armed **Discard changes** leave a dirty
+  buffer. `Tab` cycles inside the card and focus returns to the trigger on close.
+- A save marks the buffer clean only when the text sent is still the text on
+  screen, and the textarea is read-only while the write is in flight.
 
 ## Known limitations
 

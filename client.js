@@ -1,14 +1,14 @@
 /**
  * agent-files — Client half.
  *
- * One compact control in the composer tool row, immediately after the Add
- * files (+) control and the mode chips. It opens a popover listing what the
- * workspace loads: the AGENTS.md chain and the skills of this session. Every
- * row opens in the right sidebar or in a built-in editor that saves through the
- * Host route; the same popover refreshes the catalog and creates a new skill.
+ * One compact pill in the composer tool row, to the right of the Add files (+)
+ * control and the mode chips: a robot glyph with the word "Skills". It opens a
+ * popover listing what the workspace loads — the AGENTS.md chain and the
+ * session's skills — with open-in-sidebar, a built-in editor, a refresh and a
+ * new-skill form.
  *
- * The Host half owns discovery, confinement and writes; this page only renders
- * and calls it.
+ * The Host half owns discovery, confinement and writes; this page renders and
+ * calls it.
  */
 window.__ModuleLoader__.load({
   id: '@local/agent-files',
@@ -18,20 +18,22 @@ window.__ModuleLoader__.load({
     const NS = 'agent-files'
     const API = '/agent-files/api'
     const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
+    /** How long the created-skill refresh waits for the skill watcher. */
     const POLL_ATTEMPTS = 16
     const POLL_DELAY_MS = 250
+    /** Smallest usable card height, whatever the anchor leaves. */
+    const MIN_HEIGHT = 200
 
     const EN = {
       button: 'Skills',
       buttonHint: 'AGENTS.md files and skills this workspace loads',
       title: 'Agent files',
-      subtitle: '{count} instructions · {skills} skills',
       close: 'Close',
       refresh: 'Refresh',
       refreshHint: 'Re-read the files and the skill catalog',
       loading: 'Loading…',
       instructions: 'AGENTS.md',
-      instructionsHint: 'What the agent reads as workspace instructions, broad to specific.',
+      instructionsHint: 'Read as workspace instructions, broad to specific.',
       skills: 'Skills',
       skillsHint: 'Skills this session can load.',
       newSkill: 'New skill',
@@ -43,24 +45,27 @@ window.__ModuleLoader__.load({
       badgeUser: 'user',
       badgeBundled: 'bundled',
       badgeWorkspace: 'workspace',
-      noInstructions: 'No AGENTS.md file is loaded for this workspace yet. Create one below.',
+      noInstructions: 'No AGENTS.md file is loaded for this workspace yet.',
       noSkills: 'This session loads no skills from disk. Add one with New skill.',
       skillsError: 'The skill catalog could not be read: {error}',
-      loadError: 'Could not load the agent files: {error}',
+      instructionsError: 'The AGENTS.md list could not be read: {error}',
       saved: 'Saved',
       saveError: 'Could not save: {error}',
       saving: 'Saving…',
       conflict: 'This file changed on disk after you opened it.',
       overwrite: 'Overwrite anyway',
       reload: 'Reload from disk',
-      unsaved: 'Unsaved changes — save or cancel first.',
+      discard: 'Discard changes',
+      discardArmed: 'Discard and reload?',
+      unsaved: 'Unsaved changes — save or discard first.',
       save: 'Save',
       cancel: 'Cancel',
       newFile: 'This file does not exist yet; Save creates it.',
       creating: 'Creating…',
-      created: 'Created {name}. It appears above once the skill watcher picks it up.',
+      created: 'Created {name}.',
+      createdWaiting: 'Created {name}, but the skill watcher has not listed it yet — press Refresh in a moment.',
       newSkillTitle: 'New skill',
-      newSkillLead: 'Creates <location>/<name>/SKILL.md with the frontmatter the skill loader needs.',
+      newSkillLead: 'Writes <location>/<name>/SKILL.md with the frontmatter the skill loader needs.',
       nameLabel: 'Name',
       nameHint: 'lowercase-with-hyphens',
       descriptionLabel: 'Description',
@@ -69,19 +74,22 @@ window.__ModuleLoader__.load({
       createSkill: 'Create skill',
       reopen: 'All files',
       readonly: 'Bundled skills live inside the app and cannot be saved here.',
+      rootProjectDsh: 'project .dsh/skills',
+      rootProjectAgents: 'project .agents/skills',
+      rootUserDsh: 'user ~/.dsh/skills',
+      rootUserAgents: 'user ~/.agents/skills',
     }
 
     const IT = {
       button: 'Skill',
       buttonHint: 'File AGENTS.md e skill caricate da questo workspace',
       title: 'File degli agenti',
-      subtitle: '{count} istruzioni · {skills} skill',
       close: 'Chiudi',
       refresh: 'Aggiorna',
       refreshHint: 'Rilegge i file e il catalogo delle skill',
       loading: 'Caricamento…',
       instructions: 'AGENTS.md',
-      instructionsHint: 'Ciò che l\'agente legge come istruzioni del workspace, dal generale allo specifico.',
+      instructionsHint: 'Letti come istruzioni del workspace, dal generale allo specifico.',
       skills: 'Skill',
       skillsHint: 'Skill che questa sessione può caricare.',
       newSkill: 'Nuova skill',
@@ -93,22 +101,25 @@ window.__ModuleLoader__.load({
       badgeUser: 'utente',
       badgeBundled: 'incluse',
       badgeWorkspace: 'workspace',
-      noInstructions: 'Nessun AGENTS.md è caricato per questo workspace. Creane uno qui sotto.',
+      noInstructions: 'Nessun AGENTS.md è caricato per questo workspace.',
       noSkills: 'Questa sessione non carica skill da disco. Aggiungine una con Nuova skill.',
       skillsError: 'Impossibile leggere il catalogo delle skill: {error}',
-      loadError: 'Impossibile caricare i file degli agenti: {error}',
+      instructionsError: 'Impossibile leggere la lista AGENTS.md: {error}',
       saved: 'Salvato',
       saveError: 'Salvataggio non riuscito: {error}',
       saving: 'Salvataggio…',
       conflict: 'Il file è cambiato su disco dopo l\'apertura.',
       overwrite: 'Sovrascrivi',
       reload: 'Ricarica dal disco',
-      unsaved: 'Modifiche non salvate: salva o annulla prima.',
+      discard: 'Scarta le modifiche',
+      discardArmed: 'Scartare e ricaricare?',
+      unsaved: 'Modifiche non salvate: salva o scarta prima.',
       save: 'Salva',
       cancel: 'Annulla',
       newFile: 'Il file non esiste ancora; Salva lo crea.',
       creating: 'Creazione…',
-      created: '{name} creata. Comparirà qui sopra quando il watcher delle skill la rileva.',
+      created: '{name} creata.',
+      createdWaiting: '{name} creata, ma il watcher delle skill non la elenca ancora: premi Aggiorna tra un istante.',
       newSkillTitle: 'Nuova skill',
       newSkillLead: 'Crea <posizione>/<nome>/SKILL.md con il frontmatter richiesto dal loader.',
       nameLabel: 'Nome',
@@ -119,6 +130,18 @@ window.__ModuleLoader__.load({
       createSkill: 'Crea skill',
       reopen: 'Tutti i file',
       readonly: 'Le skill incluse vivono dentro l\'app e non si salvano da qui.',
+      rootProjectDsh: 'progetto .dsh/skills',
+      rootProjectAgents: 'progetto .agents/skills',
+      rootUserDsh: 'utente ~/.dsh/skills',
+      rootUserAgents: 'utente ~/.agents/skills',
+    }
+
+    /** The dictionary key naming each skill root the Host can create in. */
+    const ROOT_LABEL = {
+      'project-dsh': 'rootProjectDsh',
+      'project-agents': 'rootProjectAgents',
+      'user-dsh': 'rootUserDsh',
+      'user-agents': 'rootUserAgents',
     }
 
     const styles = {
@@ -129,38 +152,35 @@ window.__ModuleLoader__.load({
         cursor: 'pointer', font: 'inherit', fontSize: '12px', lineHeight: '16px', fontWeight: 500,
       },
       buttonText: { pointerEvents: 'none' },
-      buttonActive: { outline: '1px solid var(--dsw-alias-border-l2)' },
       panel: {
         position: 'fixed', zIndex: 70, display: 'flex', flexDirection: 'column',
-        pointerEvents: 'auto',
-        borderRadius: '14px', overflow: 'hidden', outline: 'none',
+        pointerEvents: 'auto', borderRadius: '14px', overflow: 'hidden', outline: 'none',
         border: '1px solid var(--dsw-alias-border-l1)', background: 'var(--dsw-alias-bg-overlay)',
         boxShadow: '0 12px 32px color-mix(in srgb, var(--dsw-alias-label-primary) 16%, transparent)',
       },
-      head: { display: 'flex', alignItems: 'flex-start', gap: '8px', padding: '12px 12px 8px' },
+      head: { display: 'flex', alignItems: 'flex-start', gap: '8px', padding: '12px 16px 8px' },
       headText: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0, flex: '1 1 auto' },
-      title: { fontSize: '13px', lineHeight: '18px', fontWeight: 600, color: 'var(--dsw-alias-label-primary)' },
+      title: { fontSize: '14px', lineHeight: '20px', fontWeight: 600, color: 'var(--dsw-alias-label-primary)' },
       subtitle: {
         fontSize: '11px', lineHeight: '16px', color: 'var(--dsw-alias-label-secondary)',
         overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
       },
       headActions: { display: 'flex', alignItems: 'center', gap: '2px', flex: 'none' },
       iconButton: {
-        display: 'grid', placeItems: 'center', width: '24px', height: '24px', padding: 0,
-        border: '1px solid transparent', borderRadius: '6px', background: 'transparent',
-        color: 'var(--dsw-alias-label-secondary)', cursor: 'pointer', fontSize: '12px', lineHeight: '14px',
+        display: 'grid', placeItems: 'center', width: '28px', height: '28px', padding: 0,
+        border: '1px solid transparent', borderRadius: '7px', background: 'transparent',
+        color: 'var(--dsw-alias-label-secondary)', cursor: 'pointer', fontSize: '13px', lineHeight: '16px',
       },
-      body: { display: 'flex', flexDirection: 'column', gap: '10px', overflow: 'auto', padding: '0 12px 12px' },
+      body: { display: 'flex', flexDirection: 'column', gap: '10px', overflow: 'auto', padding: '0 16px 12px' },
       sectionHead: { display: 'flex', alignItems: 'center', gap: '8px', padding: '2px 0' },
       sectionTitle: {
-        flex: '1 1 auto', fontFamily: MONO, fontSize: '10px', lineHeight: '16px', fontWeight: 700,
-        letterSpacing: '0.6px', textTransform: 'uppercase', color: 'var(--dsw-alias-label-secondary)',
+        flex: '1 1 auto', fontFamily: MONO, fontSize: '11px', lineHeight: '16px', fontWeight: 700,
+        letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--dsw-alias-label-secondary)',
       },
-      sectionNote: { fontSize: '11px', lineHeight: '16px', color: 'var(--dsw-alias-label-secondary)' },
+      sectionCount: { flex: 'none', fontSize: '11px', lineHeight: '16px', color: 'var(--dsw-alias-label-secondary)' },
       list: { display: 'flex', flexDirection: 'column', gap: '2px' },
-      row: {
-        display: 'flex', alignItems: 'center', gap: '8px', padding: '4px 2px', borderRadius: '6px',
-      },
+      row: { display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 2px', borderRadius: '7px' },
+      rowHighlight: { background: 'color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent)' },
       rowMain: { display: 'flex', flexDirection: 'column', gap: '1px', minWidth: 0, flex: '1 1 auto' },
       rowTitle: { display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 },
       rowName: {
@@ -168,29 +188,29 @@ window.__ModuleLoader__.load({
         overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
       },
       rowPath: {
-        fontSize: '10px', lineHeight: '14px', color: 'var(--dsw-alias-label-secondary)',
+        fontSize: '11px', lineHeight: '16px', color: 'var(--dsw-alias-label-secondary)',
         overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
       },
       rowDim: { color: 'var(--dsw-alias-label-dimmed)' },
       badge: {
-        flex: 'none', fontSize: '9px', lineHeight: '14px', fontWeight: 600, letterSpacing: '0.3px',
+        flex: 'none', fontSize: '10px', lineHeight: '14px', fontWeight: 600, letterSpacing: '0.2px',
         textTransform: 'uppercase', padding: '0 5px', borderRadius: '999px',
         border: '1px solid var(--dsw-alias-border-l1)', color: 'var(--dsw-alias-label-secondary)',
       },
       rowActions: { display: 'flex', alignItems: 'center', gap: '2px', flex: 'none' },
       quiet: {
-        font: 'inherit', fontSize: '11px', lineHeight: '16px', padding: '2px 7px', borderRadius: '6px',
+        font: 'inherit', fontSize: '12px', lineHeight: '18px', padding: '4px 8px', borderRadius: '7px',
         cursor: 'pointer', color: 'var(--dsw-alias-label-secondary)', background: 'transparent',
         border: '1px solid transparent',
       },
       quietDisabled: { cursor: 'default', color: 'var(--dsw-alias-label-dimmed)' },
       primary: {
-        font: 'inherit', fontSize: '11px', lineHeight: '16px', padding: '3px 10px', borderRadius: '6px',
+        font: 'inherit', fontSize: '12px', lineHeight: '18px', padding: '4px 12px', borderRadius: '7px',
         cursor: 'pointer', color: 'var(--dsw-alias-label-primary-foreground)',
         background: 'var(--dsw-alias-brand-primary)', border: '1px solid transparent',
       },
       button2: {
-        font: 'inherit', fontSize: '11px', lineHeight: '16px', padding: '3px 10px', borderRadius: '6px',
+        font: 'inherit', fontSize: '12px', lineHeight: '18px', padding: '4px 10px', borderRadius: '7px',
         cursor: 'pointer', color: 'var(--dsw-alias-label-primary)', background: 'transparent',
         border: '1px solid var(--dsw-alias-border-l1)',
       },
@@ -202,6 +222,7 @@ window.__ModuleLoader__.load({
         fontFamily: MONO, fontSize: '12px', lineHeight: '18px', padding: '8px 10px', minHeight: '180px',
         resize: 'vertical', color: 'var(--dsw-alias-label-primary)', background: 'var(--dsw-alias-bg-layer-1)',
         border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '8px', outline: 'none', tabSize: 2,
+        boxSizing: 'border-box',
       },
       field: {
         font: 'inherit', fontSize: '12px', lineHeight: '18px', padding: '5px 8px', width: '100%',
@@ -210,21 +231,20 @@ window.__ModuleLoader__.load({
         boxSizing: 'border-box',
       },
       label: {
-        display: 'flex', flexDirection: 'column', gap: '3px', fontSize: '11px', lineHeight: '16px',
+        display: 'flex', flexDirection: 'column', gap: '3px', fontSize: '12px', lineHeight: '18px',
         color: 'var(--dsw-alias-label-secondary)',
       },
       foot: {
-        display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 12px 12px',
+        display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px 14px',
         borderTop: '1px solid var(--dsw-alias-border-l1)',
       },
       status: {
         flex: '1 1 auto', minWidth: 0, fontSize: '11px', lineHeight: '16px',
-        color: 'var(--dsw-alias-label-secondary)', overflow: 'hidden', textOverflow: 'ellipsis',
-        whiteSpace: 'nowrap',
+        color: 'var(--dsw-alias-label-secondary)',
       },
       error: {
-        flex: '1 1 auto', minWidth: 0, fontSize: '11px', lineHeight: '16px',
-        color: 'var(--dsw-alias-state-error-primary)',
+        flex: '1 1 auto', margin: 0, minWidth: 0, fontSize: '11px', lineHeight: '16px',
+        color: 'var(--dsw-alias-state-error-primary)', whiteSpace: 'pre-wrap',
       },
       hint: { margin: 0, fontSize: '11px', lineHeight: '16px', color: 'var(--dsw-alias-label-secondary)' },
     }
@@ -269,7 +289,7 @@ window.__ModuleLoader__.load({
 
     /** The final path segment. */
     function baseName(path) {
-      return String(path ?? '').replace(/\\/g, '/').replace(/\/+$/, '').split('/').pop() ?? ''
+      return String(path ?? '').replace(/\\/g, '/').replace(/\/+$/, '').split('/').pop()
     }
 
     /** Abbreviate a path against the account home. */
@@ -283,40 +303,30 @@ window.__ModuleLoader__.load({
       return normalized
     }
 
-    /** Shared open state for the composer control and the popover. */
+    /**
+     * Shared open state for the composer control and the popover. `dismiss` is
+     * the popover's own close: it refuses while the editor holds unsaved text, so
+     * the trigger cannot discard a draft.
+     */
     function createLauncher() {
       const listeners = new Set()
-      const state = {
-        open: false,
-        nonce: 0,
-        sessionId: undefined,
-        cwd: undefined,
-        anchor: null,
-      }
-      const emit = () => {
-        for (const listener of [...listeners]) listener()
-      }
-      return {
+      const state = { open: false, nonce: 0, sessionId: undefined, cwd: undefined, anchor: null }
+      const launcher = {
         state,
+        dismiss: null,
+        emit() {
+          for (const listener of [...listeners]) listener()
+        },
         show(next) {
           Object.assign(state, next)
           state.open = true
           state.nonce += 1
-          emit()
-        },
-        toggle(next) {
-          if (state.open && state.sessionId === next.sessionId) state.open = false
-          else {
-            Object.assign(state, next)
-            state.open = true
-          }
-          state.nonce += 1
-          emit()
+          launcher.emit()
         },
         close() {
           if (!state.open) return
           state.open = false
-          emit()
+          launcher.emit()
         },
         subscribe(listener) {
           listeners.add(listener)
@@ -325,6 +335,7 @@ window.__ModuleLoader__.load({
           }
         },
       }
+      return launcher
     }
 
     /** Subscribe one component to the launcher snapshot. */
@@ -351,13 +362,15 @@ window.__ModuleLoader__.load({
       h('path', { d: 'M6.4 11.2h3.2', stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round' }))
     }
 
-    /** The refresh glyph. */
+    /** The refresh glyph; the animation is disabled under reduced motion. */
     function RefreshGlyph(props) {
+      const spinning = props?.spin === true
       return h('svg', {
         width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true',
+        'data-agent-files-spinning': spinning ? 'true' : undefined,
         style: {
           display: 'block',
-          animation: props?.spin === true ? 'agent-files-spin 900ms linear infinite' : 'none',
+          animation: spinning ? 'agent-files-spin 900ms linear infinite' : 'none',
         },
       },
       h('path', {
@@ -377,9 +390,13 @@ window.__ModuleLoader__.load({
         const bound = ctx.locale.bind(NS)
         const skills = ctx.remote.skills
         const launcher = createLauncher()
-
-        /** The spin keyframes, rendered as a component-owned element. */
-        const KEYFRAMES = '@keyframes agent-files-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}'
+        /** The spin keyframes and the reduced-motion guard, rendered by the card. */
+        const KEYFRAMES = [
+          '@keyframes agent-files-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}',
+          '@media (prefers-reduced-motion: reduce){',
+          '[data-agent-files-spinning="true"]{animation:none !important}',
+          '}',
+        ].join('')
 
         /** Read the session's skill catalog, optionally waiting for one entry. */
         const readSkills = async (sessionId, expect) => {
@@ -421,11 +438,16 @@ window.__ModuleLoader__.load({
             'aria-expanded': active,
             title: t('buttonHint'),
             style: active
-              ? { ...styles.button, ...styles.buttonActive, background: 'var(--dsw-alias-interactive-bg-hover-solid)' }
+              ? { ...styles.button, background: 'var(--dsw-alias-interactive-bg-hover-solid)' }
               : styles.button,
             onClick: (event) => {
+              if (active) {
+                if (typeof launcher.dismiss === 'function') launcher.dismiss()
+                else launcher.close()
+                return
+              }
               const rect = event.currentTarget.getBoundingClientRect()
-              launcher.toggle({
+              launcher.show({
                 sessionId,
                 cwd,
                 anchor: { left: rect.left, top: rect.top, bottom: rect.bottom },
@@ -442,6 +464,9 @@ window.__ModuleLoader__.load({
           const cwd = state.cwd
           const sessionId = state.sessionId
           const panelRef = React.useRef(null)
+          const textareaRef = React.useRef(null)
+          const previousFocus = React.useRef(null)
+          const runRef = React.useRef(0)
           const [placement, setPlacement] = React.useState(null)
           const [loading, setLoading] = React.useState(false)
           const [overview, setOverview] = React.useState(null)
@@ -452,26 +477,34 @@ window.__ModuleLoader__.load({
           const [editor, setEditor] = React.useState(null)
           const [create, setCreate] = React.useState(null)
           const [status, setStatus] = React.useState('')
-          const runRef = React.useRef(0)
+          const [highlight, setHighlight] = React.useState('')
+          const [confirmReload, setConfirmReload] = React.useState(false)
 
+          /**
+           * Re-read both halves. Returns the catalog it fetched so a caller can
+           * tell whether a just-created skill is listed yet.
+           */
           const load = React.useCallback(async (options = {}) => {
-            if (cwd === undefined || sessionId === undefined) return
+            if (cwd === undefined || sessionId === undefined) return undefined
             const token = runRef.current + 1
             runRef.current = token
             setLoading(true)
             setError('')
             setSkillsError('')
+            let catalog
             try {
               const payload = await api('/overview', { cwd })
-              if (runRef.current !== token) return
+              if (runRef.current !== token) return undefined
               setOverview(payload.overview)
-              const catalog = await readSkills(sessionId, options.expect)
-              if (runRef.current !== token) return
+              catalog = await readSkills(sessionId, options.expect)
+              if (runRef.current !== token) return undefined
               setSkills(catalog.items)
               if (catalog.error !== '') setSkillsError(catalog.error)
+              return catalog
             } catch (caught) {
-              if (runRef.current !== token) return
-              setError(t('loadError', { error: String(caught?.message ?? caught) }))
+              if (runRef.current !== token) return undefined
+              setError(t('instructionsError', { error: String(caught?.message ?? caught) }))
+              return undefined
             } finally {
               if (runRef.current === token) setLoading(false)
             }
@@ -483,6 +516,8 @@ window.__ModuleLoader__.load({
             setMode('list')
             setEditor(null)
             setCreate(null)
+            setConfirmReload(false)
+            setHighlight('')
             setStatus('')
             setSkills(null)
             setOverview(null)
@@ -491,32 +526,47 @@ window.__ModuleLoader__.load({
             void load()
           }, [open, state.nonce, load])
 
-          // Anchor the card above the control that opened it.
+          // Anchor the card above the control, below it when there is no room,
+          // and follow the viewport while it stays open.
           React.useEffect(() => {
             if (!open) return undefined
             const place = () => {
               const anchor = state.anchor
               if (anchor === undefined || anchor === null) return
-              const width = Math.min(470, window.innerWidth - 24)
-              const left = Math.max(12, Math.min(anchor.left, window.innerWidth - width - 12))
-              const room = anchor.top - 16
-              const maxHeight = Math.max(220, Math.min(window.innerHeight * 0.7, room))
-              setPlacement({
-                left,
-                width,
-                bottom: window.innerHeight - anchor.top + 8,
-                maxHeight,
-              })
+              const margin = 12
+              const gap = 8
+              const width = Math.min(470, window.innerWidth - margin * 2)
+              const left = Math.max(margin, Math.min(anchor.left, window.innerWidth - width - margin))
+              const above = anchor.top - margin - gap
+              const below = window.innerHeight - anchor.bottom - margin - gap
+              const preferAbove = above >= 320 || above >= below
+              const room = preferAbove ? above : below
+              const maxHeight = Math.max(MIN_HEIGHT, Math.min(window.innerHeight * 0.8, room))
+              const next = preferAbove
+                ? { left, width, bottom: window.innerHeight - anchor.top + gap, maxHeight }
+                : { left, width, top: anchor.bottom + gap, maxHeight }
+              setPlacement((current) => (current !== null
+                && current.left === next.left && current.width === next.width
+                && current.maxHeight === next.maxHeight
+                && current.top === next.top && current.bottom === next.bottom
+                ? current
+                : next))
             }
             place()
             window.addEventListener('resize', place)
-            return () => window.removeEventListener('resize', place)
+            window.addEventListener('scroll', place, true)
+            const visual = window.visualViewport
+            if (visual !== undefined && visual !== null) visual.addEventListener('resize', place)
+            return () => {
+              window.removeEventListener('resize', place)
+              window.removeEventListener('scroll', place, true)
+              if (visual !== undefined && visual !== null) visual.removeEventListener('resize', place)
+            }
           }, [open, state.anchor, state.nonce])
 
           const dirty = mode === 'editor' && editor !== null && editor.dirty === true
 
           // The card takes focus on open and gives it back to the opener on close.
-          const previousFocus = React.useRef(null)
           React.useEffect(() => {
             if (!open) return undefined
             previousFocus.current = document.activeElement
@@ -539,7 +589,6 @@ window.__ModuleLoader__.load({
           }, [open])
 
           // The editor focuses its textarea as soon as it appears.
-          const textareaRef = React.useRef(null)
           React.useEffect(() => {
             if (mode !== 'editor') return
             if (textareaRef.current !== null && typeof textareaRef.current.focus === 'function') {
@@ -555,29 +604,61 @@ window.__ModuleLoader__.load({
             launcher.close()
           }, [dirty, t])
 
-          // Escape steps back one level; an outside press closes the card.
+          // The trigger and every other dismiss path share this refusal.
+          React.useEffect(() => {
+            launcher.dismiss = close
+            return () => {
+              if (launcher.dismiss === close) launcher.dismiss = null
+            }
+          }, [close, launcher])
+
+          // Escape steps back one level, keeps focus inside, and outside presses close.
           React.useEffect(() => {
             if (!open) return undefined
+            const focusableOf = () => {
+              if (panelRef.current === null) return []
+              return [...panelRef.current.querySelectorAll(
+                'button:not([disabled]), input, select, textarea, [href], [tabindex]:not([tabindex="-1"])',
+              )]
+            }
             const onKeyDown = (event) => {
-              if (event.key !== 'Escape') return
-              if (dirty) {
-                setStatus(t('unsaved'))
+              if (event.key === 'Escape') {
+                if (dirty) {
+                  setStatus(t('unsaved'))
+                  return
+                }
+                if (mode !== 'list') {
+                  setMode('list')
+                  setEditor(null)
+                  setCreate(null)
+                  setConfirmReload(false)
+                  setStatus('')
+                  return
+                }
+                launcher.close()
                 return
               }
-              if (mode !== 'list') {
-                setMode('list')
-                setEditor(null)
-                setCreate(null)
-                setStatus('')
-                return
+              if (event.key !== 'Tab') return
+              const focusable = focusableOf()
+              if (focusable.length === 0) return
+              const first = focusable[0]
+              const last = focusable[focusable.length - 1]
+              if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault()
+                last.focus()
+              } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault()
+                first.focus()
               }
-              launcher.close()
             }
             const onPointerDown = (event) => {
               const target = event.target
               if (panelRef.current !== null && panelRef.current.contains(target)) return
               if (target instanceof Element && target.closest('[data-agent-files-button]') !== null) return
-              if (dirty) return
+              if (dirty) {
+                setStatus(t('unsaved'))
+                return
+              }
               launcher.close()
             }
             window.addEventListener('keydown', onKeyDown, true)
@@ -590,6 +671,8 @@ window.__ModuleLoader__.load({
 
           const openEditor = async (path) => {
             setStatus('')
+            setConfirmReload(false)
+            setHighlight('')
             try {
               const payload = await api('/read', { path })
               setEditor({
@@ -604,43 +687,43 @@ window.__ModuleLoader__.load({
                 missing: false,
               })
             } catch (caught) {
-              if (caught?.code === 'missing') {
-                setEditor({
-                  path,
-                  name: baseName(path),
-                  version: null,
-                  content: '',
-                  dirty: false,
-                  saving: false,
-                  error: '',
-                  conflict: false,
-                  missing: true,
-                })
-              } else {
+              if (caught?.code !== 'missing') {
                 setStatus(String(caught?.message ?? caught))
                 return
               }
+              setEditor({
+                path,
+                name: baseName(path),
+                version: null,
+                content: '',
+                dirty: false,
+                saving: false,
+                error: '',
+                conflict: false,
+                missing: true,
+              })
             }
             setMode('editor')
           }
 
           const saveEditor = async (force) => {
             if (editor === null) return
+            const sent = editor.content
             setEditor((current) => (current === null ? current : { ...current, saving: true, error: '' }))
             try {
               const payload = await api('/write', {
                 cwd,
                 path: editor.path,
-                content: editor.content,
+                content: sent,
                 version: force === true ? null : editor.version,
               })
               setEditor((current) => (current === null ? current : {
                 ...current,
                 saving: false,
                 version: payload.file.version,
-                dirty: false,
                 missing: false,
                 conflict: false,
+                dirty: current.content !== sent,
               }))
               setStatus(t('saved'))
               void load()
@@ -657,11 +740,11 @@ window.__ModuleLoader__.load({
 
           const reloadEditor = async () => {
             if (editor === null) return
+            setConfirmReload(false)
             try {
               const payload = await api('/read', { path: editor.path })
-              setEditor({
-                path: payload.file.path,
-                name: baseName(payload.file.path),
+              setEditor((current) => (current === null ? current : {
+                ...current,
                 version: payload.file.version,
                 content: payload.file.content,
                 dirty: false,
@@ -669,7 +752,7 @@ window.__ModuleLoader__.load({
                 error: '',
                 conflict: false,
                 missing: false,
-              })
+              }))
               setStatus('')
             } catch (caught) {
               setEditor((current) => (current === null ? current : {
@@ -689,7 +772,8 @@ window.__ModuleLoader__.load({
           }
 
           const startCreate = () => {
-            const roots = overview?.skillRoots ?? []
+            if (overview === null) return
+            const roots = overview.skillRoots ?? []
             const preferred = roots.find((root) => root.exists === true) ?? roots[0]
             setCreate({
               name: '',
@@ -705,6 +789,7 @@ window.__ModuleLoader__.load({
           const submitCreate = async () => {
             if (create === null) return
             setCreate((current) => (current === null ? current : { ...current, saving: true, error: '' }))
+            let created
             try {
               const payload = await api('/skill', {
                 cwd,
@@ -712,34 +797,31 @@ window.__ModuleLoader__.load({
                 name: create.name.trim(),
                 description: create.description,
               })
-              setCreate(null)
-              setMode('list')
-              await load({ expect: payload.skill.name })
-              setStatus(t('created', { name: payload.skill.name }))
-              await openEditor(payload.skill.path)
-              setStatus(t('created', { name: payload.skill.name }))
+              created = payload.skill
             } catch (caught) {
               setCreate((current) => (current === null ? current : {
                 ...current,
                 saving: false,
                 error: String(caught?.message ?? caught),
               }))
+              return
             }
+            setCreate(null)
+            setMode('list')
+            const catalog = await load({ expect: created.name })
+            const listed = (catalog?.items ?? []).some((skill) => skill.name === created.name)
+            setHighlight(listed ? created.name : '')
+            setStatus(t(listed ? 'created' : 'createdWaiting', { name: created.name }))
           }
 
           if (!open || placement === null) return null
 
           const home = overview?.home
-          const subtitle = overview === null
-            ? shorten(cwd, home)
-            : t('subtitle', {
-              count: overview.instructions.filter((file) => file.exists === true).length,
-              skills: (skills ?? []).length,
-            })
           const pathLabel = (path) => shorten(path, home)
+          const rootLabel = (source) => t(ROOT_LABEL[source] ?? 'rootProjectDsh')
 
           const instructions = (overview?.instructions ?? [])
-            .filter((file) => file.exists === true || file.atWorkspace === true)
+            .filter((file) => file.exists === true || file.atWorkspace === true || file.scope === 'user')
 
           const instructionRows = instructions.map((file) => {
             const missing = file.exists !== true
@@ -752,7 +834,7 @@ window.__ModuleLoader__.load({
                   h('span', { style: missing ? { ...styles.rowName, ...styles.rowDim } : styles.rowName }, file.name),
                   h('span', { style: styles.badge }, badge)),
                 h('div', { style: styles.rowPath, title: file.path },
-                  missing ? t('missing') : pathLabel(file.directory))),
+                  missing ? `${t('missing')} · ${pathLabel(file.directory)}` : pathLabel(file.directory))),
               h('div', { style: styles.rowActions },
                 h('button', {
                   type: 'button',
@@ -778,71 +860,105 @@ window.__ModuleLoader__.load({
             const badge = path === undefined
               ? t('badgeBundled')
               : projectRoot !== '' && normalized.startsWith(`${projectRoot}/`) ? t('badgeProject') : t('badgeUser')
-            return h('div', { key: skill.name, style: styles.row },
-              h('div', { style: styles.rowMain },
-                h('div', { style: styles.rowTitle },
-                  h('span', { style: styles.rowName }, skill.name),
-                  h('span', { style: styles.badge }, badge)),
-                h('div', { style: styles.rowPath, title: path ?? skill.description },
-                  path === undefined ? skill.description : pathLabel(path))),
-              h('div', { style: styles.rowActions },
-                h('button', {
-                  type: 'button',
-                  style: path === undefined ? { ...styles.quiet, ...styles.quietDisabled } : styles.quiet,
-                  disabled: path === undefined,
-                  title: path === undefined ? t('readonly') : t('open'),
-                  onClick: () => {
-                    if (path !== undefined) openResource(path)
-                  },
-                }, t('open')),
-                h('button', {
-                  type: 'button',
-                  style: path === undefined ? { ...styles.quiet, ...styles.quietDisabled } : styles.quiet,
-                  disabled: path === undefined,
-                  title: path === undefined ? t('readonly') : t('edit'),
-                  onClick: () => {
-                    if (path !== undefined) void openEditor(path)
-                  },
-                }, t('edit'))))
+            return h('div', {
+              key: skill.name,
+              style: skill.name === highlight ? { ...styles.row, ...styles.rowHighlight } : styles.row,
+            },
+            h('div', { style: styles.rowMain },
+              h('div', { style: styles.rowTitle },
+                h('span', { style: styles.rowName }, skill.name),
+                h('span', { style: styles.badge }, badge)),
+              h('div', { style: styles.rowPath, title: path ?? skill.description },
+                path === undefined ? skill.description : pathLabel(path))),
+            h('div', { style: styles.rowActions },
+              h('button', {
+                type: 'button',
+                style: path === undefined ? { ...styles.quiet, ...styles.quietDisabled } : styles.quiet,
+                disabled: path === undefined,
+                onClick: () => {
+                  if (path !== undefined) openResource(path)
+                },
+              }, t('open')),
+              h('button', {
+                type: 'button',
+                style: path === undefined ? { ...styles.quiet, ...styles.quietDisabled } : styles.quiet,
+                disabled: path === undefined,
+                onClick: () => {
+                  if (path !== undefined) void openEditor(path)
+                },
+              }, t('edit'))))
           })
+
+          const instructionSection = h('div', { key: 'instructions', style: styles.list },
+            h('div', { style: styles.sectionHead },
+              h('span', { style: styles.sectionTitle }, t('instructions')),
+              h('span', { style: styles.sectionCount }, `${instructions.filter((file) => file.exists).length}`)),
+            overview === null
+              ? (error === ''
+                ? h('p', { style: styles.hint }, t('loading'))
+                : h('p', { style: styles.error, role: 'alert' }, error))
+              : instructionRows.length === 0
+                ? h('p', { style: styles.hint }, t('noInstructions'))
+                : h('div', { style: styles.list }, instructionRows))
+
+          const skillSection = h('div', { key: 'skills', style: styles.list },
+            h('div', { style: styles.sectionHead },
+              h('span', { style: styles.sectionTitle }, t('skills')),
+              h('span', { style: styles.sectionCount }, `${(skills ?? []).length}`),
+              h('button', {
+                type: 'button',
+                style: overview === null ? { ...styles.quiet, ...styles.quietDisabled } : styles.quiet,
+                disabled: overview === null,
+                onClick: startCreate,
+              }, `+ ${t('newSkill')}`)),
+            skillsError !== ''
+              ? (skillRows.length === 0
+                ? h('p', { style: styles.error, role: 'alert' }, t('skillsError', { error: skillsError }))
+                : h('div', { style: styles.list },
+                  h('div', { style: styles.list }, skillRows),
+                  h('p', { style: styles.error, role: 'alert' }, t('skillsError', { error: skillsError }))))
+              : skills === null
+                ? h('p', { style: styles.hint }, t('loading'))
+                : skillRows.length === 0
+                  ? h('p', { style: styles.hint }, t('noSkills'))
+                  : h('div', { style: styles.list }, skillRows))
 
           let content = null
           if (mode === 'editor' && editor !== null) {
-            content = h('div', { style: styles.editor },
-              h('div', { style: styles.editorHead },
-                h('button', {
-                  type: 'button',
-                  style: styles.quiet,
-                  onClick: () => {
-                    if (dirty) {
-                      setStatus(t('unsaved'))
-                      return
-                    }
-                    setMode('list')
-                    setStatus('')
+            const back = () => {
+              if (dirty) {
+                setStatus(t('unsaved'))
+                return
+              }
+              setMode('list')
+              setStatus('')
+            }
+            content = h('div', { key: 'editor', style: styles.body },
+              h('div', { style: styles.editor },
+                h('div', { style: styles.editorHead },
+                  h('button', { type: 'button', style: styles.quiet, onClick: back }, `← ${t('reopen')}`),
+                  h('div', { style: { flex: '1 1 auto' } })),
+                h('div', { style: styles.editorHeadText },
+                  h('span', { style: styles.rowName }, editor.name),
+                  h('div', { style: styles.rowPath, title: editor.path }, pathLabel(editor.path))),
+                editor.missing === true ? h('p', { style: styles.hint }, t('newFile')) : null,
+                h('textarea', {
+                  ref: textareaRef,
+                  readOnly: editor.saving === true,
+                  style: { ...styles.textarea, minHeight: `${Math.max(180, (placement.maxHeight ?? 400) - 210)}px` },
+                  value: editor.content,
+                  spellCheck: false,
+                  'aria-label': editor.name,
+                  onChange: (event) => {
+                    const value = event.target.value
+                    setConfirmReload(false)
+                    setEditor((current) => (current === null ? current : { ...current, content: value, dirty: true }))
                   },
-                }, `← ${t('reopen')}`),
-                h('div', { style: { flex: '1 1 auto' } })),
-              h('div', { style: styles.editorHeadText },
-                h('span', { style: styles.rowName }, editor.name),
-                h('div', { style: styles.rowPath, title: editor.path }, pathLabel(editor.path))),
-              editor.missing === true ? h('p', { style: styles.hint }, t('newFile')) : null,
-              h('textarea', {
-                ref: textareaRef,
-                style: { ...styles.textarea, minHeight: `${Math.max(180, (placement.maxHeight ?? 400) - 190)}px` },
-                value: editor.content,
-                spellCheck: false,
-                'aria-label': editor.name,
-                onChange: (event) => {
-                  const value = event.target.value
-                  setEditor((current) => (current === null ? current : { ...current, content: value, dirty: true }))
-                },
-              }),
-              editor.error === '' ? null : h('p', { style: styles.hint, role: 'alert' }, editor.error))
-            content = h('div', { style: styles.body, key: 'editor' }, content)
+                }),
+                editor.error === '' ? null : h('p', { style: styles.error, role: 'alert' }, editor.error)))
           } else if (mode === 'create' && create !== null) {
             const selected = (overview?.skillRoots ?? []).find((root) => root.source === create.root)
-            content = h('div', { style: styles.body },
+            content = h('div', { key: 'create', style: styles.body },
               h('p', { style: styles.hint }, t('newSkillLead')),
               h('label', { style: styles.label }, t('nameLabel'),
                 h('input', {
@@ -853,7 +969,7 @@ window.__ModuleLoader__.load({
                   autoFocus: true,
                   onChange: (event) => {
                     const value = event.target.value
-                    setCreate((current) => (current === null ? current : { ...current, name: value }))
+                    setCreate((current) => (current === null ? current : { ...current, name: value, error: '' }))
                   },
                 })),
               h('label', { style: styles.label }, t('descriptionLabel'),
@@ -877,125 +993,113 @@ window.__ModuleLoader__.load({
                 }, (overview?.skillRoots ?? []).map((root) => h('option', {
                   key: root.source,
                   value: root.source,
-                }, `${root.label}${root.exists === true ? '' : ' (new)'}`)))),
+                }, `${rootLabel(root.source)}${root.exists === true ? '' : ' (new)'}`)))),
               selected === undefined ? null : h('p', { style: styles.rowPath, title: selected.path }, pathLabel(selected.path)),
-              create.error === '' ? null : h('p', { style: styles.hint, role: 'alert' }, create.error))
+              create.error === '' ? null : h('p', { style: styles.error, role: 'alert' }, create.error))
           } else {
-            const instructionSection = h('div', { key: 'instructions', style: styles.list },
-              h('div', { style: styles.sectionHead },
-                h('span', { style: styles.sectionTitle }, t('instructions')),
-                h('span', { style: styles.sectionNote }, t('instructionsHint'))),
-              instructions.length === 0
-                ? h('p', { style: styles.hint }, t('noInstructions'))
-                : h('div', { style: styles.list }, instructionRows))
-
-            const skillSection = h('div', { key: 'skills', style: styles.list },
-              h('div', { style: styles.sectionHead },
-                h('span', { style: styles.sectionTitle }, t('skills')),
-                h('button', {
-                  type: 'button',
-                  style: styles.quiet,
-                  onClick: startCreate,
-                }, `+ ${t('newSkill')}`)),
-              skills === null
-                ? (skillsError === ''
-                  ? h('p', { style: styles.hint }, t('loading'))
-                  : h('p', { style: styles.hint, role: 'alert' }, t('skillsError', { error: skillsError })))
-                : skillRows.length === 0
-                  ? h('p', { style: styles.hint }, t('noSkills'))
-                  : h('div', { style: styles.list }, skillRows),
-              skillsError === '' ? null : h('p', { style: styles.hint, role: 'alert' }, t('skillsError', { error: skillsError })))
-
-            content = h('div', { style: styles.body },
+            content = h('div', { key: 'list', style: styles.body },
               instructionSection,
               h('div', { style: styles.divider }),
               skillSection,
-              error === '' ? null : h('p', { style: styles.hint, role: 'alert' }, error))
+              overview !== null && error !== ''
+                ? h('p', { style: styles.error, role: 'alert' }, error)
+                : null)
+          }
+
+          const footActions = []
+          if (mode === 'editor' && editor !== null) {
+            if (editor.conflict === true) {
+              footActions.push(h('button', {
+                key: 'reload',
+                type: 'button',
+                style: styles.button2,
+                disabled: editor.saving === true,
+                onClick: () => {
+                  void reloadEditor()
+                },
+              }, t('reload')))
+            } else if (editor.dirty === true) {
+              footActions.push(h('button', {
+                key: 'discard',
+                type: 'button',
+                style: styles.button2,
+                disabled: editor.saving === true,
+                onClick: () => {
+                  if (confirmReload) {
+                    void reloadEditor()
+                    return
+                  }
+                  setConfirmReload(true)
+                },
+              }, confirmReload ? t('discardArmed') : t('discard')))
+            }
+            footActions.push(h('button', {
+              key: 'cancel',
+              type: 'button',
+              style: styles.quiet,
+              disabled: editor.saving === true,
+              onClick: () => {
+                if (dirty) {
+                  setStatus(t('unsaved'))
+                  return
+                }
+                setMode('list')
+                setStatus('')
+              },
+            }, t('cancel')))
+            footActions.push(h('button', {
+              key: 'save',
+              type: 'button',
+              style: styles.primary,
+              disabled: editor.saving === true,
+              onClick: () => {
+                void saveEditor(editor.conflict === true)
+              },
+            }, editor.saving === true ? t('saving') : editor.conflict === true ? t('overwrite') : t('save')))
+          } else if (mode === 'create' && create !== null) {
+            footActions.push(h('button', {
+              key: 'cancel',
+              type: 'button',
+              style: styles.quiet,
+              disabled: create.saving === true,
+              onClick: () => {
+                setMode('list')
+                setStatus('')
+              },
+            }, t('cancel')))
+            footActions.push(h('button', {
+              key: 'create',
+              type: 'button',
+              style: styles.primary,
+              disabled: create.saving === true || create.name.trim() === '',
+              onClick: () => {
+                void submitCreate()
+              },
+            }, create.saving === true ? t('creating') : t('createSkill')))
           }
 
           const footLeft = dirty ? t('unsaved') : status
-          const footActions = mode === 'editor' && editor !== null
-            ? [
-                editor.conflict === true
-                  ? h('button', {
-                    key: 'reload',
-                    type: 'button',
-                    style: styles.button2,
-                    disabled: editor.saving === true,
-                    onClick: () => {
-                      void reloadEditor()
-                    },
-                  }, t('reload'))
-                  : null,
-                h('button', {
-                  key: 'cancel',
-                  type: 'button',
-                  style: styles.quiet,
-                  disabled: editor.saving === true,
-                  onClick: () => {
-                    if (editor.dirty) {
-                      setStatus(t('unsaved'))
-                      return
-                    }
-                    setMode('list')
-                    setStatus('')
-                  },
-                }, t('cancel')),
-                h('button', {
-                  key: 'save',
-                  type: 'button',
-                  style: styles.primary,
-                  disabled: editor.saving === true,
-                  onClick: () => {
-                    void saveEditor(editor.conflict === true)
-                  },
-                }, editor.saving === true ? t('saving') : editor.conflict === true ? t('overwrite') : t('save')),
-              ]
-            : mode === 'create' && create !== null
-              ? [
-                  h('button', {
-                    key: 'cancel',
-                    type: 'button',
-                    style: styles.quiet,
-                    disabled: create.saving === true,
-                    onClick: () => {
-                      setMode('list')
-                      setStatus('')
-                    },
-                  }, t('cancel')),
-                  h('button', {
-                    key: 'create',
-                    type: 'button',
-                    style: styles.primary,
-                    disabled: create.saving === true || create.name.trim() === '',
-                    onClick: () => {
-                      void submitCreate()
-                    },
-                  }, create.saving === true ? t('creating') : t('createSkill')),
-                ]
-              : []
 
           return h('div', {
             ref: panelRef,
             role: 'dialog',
             'aria-label': t('title'),
+            'aria-busy': loading,
             tabIndex: -1,
             style: {
               ...styles.panel,
               left: `${placement.left}px`,
               width: `${placement.width}px`,
-              bottom: `${placement.bottom}px`,
+              bottom: placement.bottom === undefined ? undefined : `${placement.bottom}px`,
+              top: placement.top === undefined ? undefined : `${placement.top}px`,
               maxHeight: `${placement.maxHeight}px`,
-            },
-            onMouseDown: (event) => {
-              if (event.target === event.currentTarget) event.preventDefault()
             },
           },
           h('style', { key: 'agent-files-keyframes' }, KEYFRAMES),
           h('div', { style: styles.head },
             h('div', { style: styles.headText },
               h('span', { style: styles.title }, mode === 'create' ? t('newSkillTitle') : t('title')),
-              h('span', { style: styles.subtitle, title: overview?.cwd ?? cwd }, subtitle)),
+              h('span', { style: styles.subtitle, title: overview?.cwd ?? cwd }, pathLabel(overview?.cwd ?? cwd))),
             h('div', { style: styles.headActions },
               h('button', {
                 type: 'button',
@@ -1003,8 +1107,8 @@ window.__ModuleLoader__.load({
                 title: t('refreshHint'),
                 'aria-label': t('refresh'),
                 'data-agent-files-refresh': '',
-                disabled: loading,
                 onClick: () => {
+                  if (loading) return
                   void load()
                 },
               }, h(RefreshGlyph, { spin: loading })),
@@ -1019,7 +1123,7 @@ window.__ModuleLoader__.load({
           footActions.length === 0 && footLeft === ''
             ? null
             : h('div', { style: styles.foot },
-              h('span', { style: styles.status, role: 'status', title: footLeft }, footLeft),
+              h('span', { style: styles.status, role: 'status' }, footLeft),
               ...footActions))
         }
 
