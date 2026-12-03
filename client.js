@@ -45,6 +45,10 @@ window.__ModuleLoader__.load({
       badgeUser: 'user',
       badgeBundled: 'bundled',
       badgeWorkspace: 'workspace',
+      loaded: 'loaded',
+      notLoaded: 'not listed',
+      invalidSkill: 'invalid frontmatter',
+      missingSection: 'not created yet',
       noInstructions: 'No AGENTS.md file is loaded for this workspace yet.',
       noSkills: 'This session loads no skills from disk. Add one with New skill.',
       skillsError: 'The skill catalog could not be read: {error}',
@@ -101,6 +105,10 @@ window.__ModuleLoader__.load({
       badgeUser: 'utente',
       badgeBundled: 'incluse',
       badgeWorkspace: 'workspace',
+      loaded: 'caricata',
+      notLoaded: 'non elencata',
+      invalidSkill: 'frontmatter non valido',
+      missingSection: 'non ancora creati',
       noInstructions: 'Nessun AGENTS.md è caricato per questo workspace.',
       noSkills: 'Questa sessione non carica skill da disco. Aggiungine una con Nuova skill.',
       skillsError: 'Impossibile leggere il catalogo delle skill: {error}',
@@ -178,6 +186,13 @@ window.__ModuleLoader__.load({
         letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--dsw-alias-label-secondary)',
       },
       sectionCount: { flex: 'none', fontSize: '11px', lineHeight: '16px', color: 'var(--dsw-alias-label-secondary)' },
+      disclosure: {
+        display: 'flex', alignItems: 'center', gap: '6px', width: '100%', padding: '4px 2px',
+        border: '1px solid transparent', borderRadius: '7px', background: 'transparent',
+        font: 'inherit', fontSize: '11px', lineHeight: '16px', textAlign: 'left',
+        color: 'var(--dsw-alias-label-secondary)', cursor: 'pointer',
+      },
+      state: { flex: 'none', fontSize: '10px', lineHeight: '14px', fontWeight: 600, letterSpacing: '0.2px' },
       list: { display: 'flex', flexDirection: 'column', gap: '2px' },
       row: { display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 2px', borderRadius: '7px' },
       rowHighlight: { background: 'color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent)' },
@@ -478,6 +493,7 @@ window.__ModuleLoader__.load({
           const [create, setCreate] = React.useState(null)
           const [status, setStatus] = React.useState('')
           const [highlight, setHighlight] = React.useState('')
+          const [showMissing, setShowMissing] = React.useState(null)
           const [confirmReload, setConfirmReload] = React.useState(false)
 
           /**
@@ -518,6 +534,7 @@ window.__ModuleLoader__.load({
             setCreate(null)
             setConfirmReload(false)
             setHighlight('')
+            setShowMissing(null)
             setStatus('')
             setSkills(null)
             setOverview(null)
@@ -820,26 +837,28 @@ window.__ModuleLoader__.load({
           const pathLabel = (path) => shorten(path, home)
           const rootLabel = (source) => t(ROOT_LABEL[source] ?? 'rootProjectDsh')
 
-          const instructions = (overview?.instructions ?? [])
-            .filter((file) => file.exists === true || file.atWorkspace === true || file.scope === 'user')
+          const present = (overview?.instructions ?? []).filter((file) => file.exists === true)
+          const missing = (overview?.instructions ?? []).filter((file) => file.exists !== true
+            && (file.atWorkspace === true || file.scope === 'user'))
+          const missingOpen = showMissing === null ? present.length === 0 : showMissing
 
-          const instructionRows = instructions.map((file) => {
-            const missing = file.exists !== true
+          const instructionRow = (file) => {
+            const absent = file.exists !== true
             const badge = file.scope === 'user'
               ? t('badgeUser')
               : file.atWorkspace === true ? t('badgeWorkspace') : t('badgeProject')
             return h('div', { key: file.path, style: styles.row },
               h('div', { style: styles.rowMain },
                 h('div', { style: styles.rowTitle },
-                  h('span', { style: missing ? { ...styles.rowName, ...styles.rowDim } : styles.rowName }, file.name),
+                  h('span', { style: absent ? { ...styles.rowName, ...styles.rowDim } : styles.rowName }, file.name),
                   h('span', { style: styles.badge }, badge)),
                 h('div', { style: styles.rowPath, title: file.path },
-                  missing ? `${t('missing')} · ${pathLabel(file.directory)}` : pathLabel(file.directory))),
+                  absent ? `${t('missing')} · ${pathLabel(file.directory)}` : pathLabel(file.directory))),
               h('div', { style: styles.rowActions },
                 h('button', {
                   type: 'button',
-                  style: missing ? { ...styles.quiet, ...styles.quietDisabled } : styles.quiet,
-                  disabled: missing,
+                  style: absent ? { ...styles.quiet, ...styles.quietDisabled } : styles.quiet,
+                  disabled: absent,
                   onClick: () => {
                     openResource(file.path)
                   },
@@ -850,16 +869,41 @@ window.__ModuleLoader__.load({
                   onClick: () => {
                     void openEditor(file.path)
                   },
-                }, missing ? t('create') : t('edit'))))
-          })
+                }, absent ? t('create') : t('edit'))))
+          }
 
-          const skillRows = (skills ?? []).map((skill) => {
+          // What the filesystem holds, marked with what the session catalog lists.
+          const catalog = skills
+          const listedNames = new Set((catalog ?? []).map((skill) => skill.name))
+          const onDisk = overview?.skills ?? []
+          const merged = onDisk.map((row) => ({
+            ...row,
+            listed: catalog === null ? undefined : listedNames.has(row.name),
+          }))
+          for (const skill of catalog ?? []) {
+            if (onDisk.some((row) => row.name === skill.name)) continue
+            merged.push({
+              name: skill.name,
+              path: skill.path,
+              description: skill.description,
+              source: 'session',
+              valid: true,
+              listed: true,
+            })
+          }
+          merged.sort((left, right) => left.name.localeCompare(right.name))
+
+          const sourceBadge = (source) => (source === 'project-dsh' || source === 'project-agents'
+            ? t('badgeProject')
+            : source === 'user-dsh' || source === 'user-agents' ? t('badgeUser') : t('badgeBundled'))
+
+          const skillRows = merged.map((skill) => {
             const path = skill.path
-            const projectRoot = String(overview?.projectRoot ?? '').replace(/\\/g, '/')
-            const normalized = String(path ?? '').replace(/\\/g, '/')
-            const badge = path === undefined
-              ? t('badgeBundled')
-              : projectRoot !== '' && normalized.startsWith(`${projectRoot}/`) ? t('badgeProject') : t('badgeUser')
+            const state = skill.listed === true
+              ? { text: t('loaded'), color: 'var(--dsw-alias-state-success-primary)' }
+              : skill.listed === false
+                ? { text: t('notLoaded'), color: 'var(--dsw-alias-state-warn-primary)' }
+                : null
             return h('div', {
               key: skill.name,
               style: skill.name === highlight ? { ...styles.row, ...styles.rowHighlight } : styles.row,
@@ -867,10 +911,14 @@ window.__ModuleLoader__.load({
             h('div', { style: styles.rowMain },
               h('div', { style: styles.rowTitle },
                 h('span', { style: styles.rowName }, skill.name),
-                h('span', { style: styles.badge }, badge)),
+                h('span', { style: styles.badge }, sourceBadge(skill.source)),
+                skill.valid === false
+                  ? h('span', { style: { ...styles.state, color: 'var(--dsw-alias-state-warn-primary)' } }, t('invalidSkill'))
+                  : null),
               h('div', { style: styles.rowPath, title: path ?? skill.description },
                 path === undefined ? skill.description : pathLabel(path))),
             h('div', { style: styles.rowActions },
+              state === null ? null : h('span', { style: { ...styles.state, color: state.color } }, state.text),
               h('button', {
                 type: 'button',
                 style: path === undefined ? { ...styles.quiet, ...styles.quietDisabled } : styles.quiet,
@@ -892,36 +940,50 @@ window.__ModuleLoader__.load({
           const instructionSection = h('div', { key: 'instructions', style: styles.list },
             h('div', { style: styles.sectionHead },
               h('span', { style: styles.sectionTitle }, t('instructions')),
-              h('span', { style: styles.sectionCount }, `${instructions.filter((file) => file.exists).length}`)),
+              h('span', { style: styles.sectionCount }, `${present.length}`)),
             overview === null
               ? (error === ''
                 ? h('p', { style: styles.hint }, t('loading'))
                 : h('p', { style: styles.error, role: 'alert' }, error))
-              : instructionRows.length === 0
+              : present.length === 0 && missing.length === 0
                 ? h('p', { style: styles.hint }, t('noInstructions'))
-                : h('div', { style: styles.list }, instructionRows))
+                : h('div', { style: styles.list },
+                  present.length === 0 ? null : h('div', { style: styles.list }, present.map(instructionRow)),
+                  missing.length === 0
+                    ? null
+                    : h('div', { key: 'missing', style: styles.list },
+                      h('button', {
+                        type: 'button',
+                        style: styles.disclosure,
+                        'aria-expanded': missingOpen,
+                        'data-agent-files-missing': '',
+                        onClick: () => {
+                          setShowMissing(!missingOpen)
+                        },
+                      }, `${missingOpen ? '▾' : '▸'} ${t('missingSection')} (${missing.length})`),
+                      missingOpen ? h('div', { style: styles.list }, missing.map(instructionRow)) : null)))
 
           const skillSection = h('div', { key: 'skills', style: styles.list },
             h('div', { style: styles.sectionHead },
               h('span', { style: styles.sectionTitle }, t('skills')),
-              h('span', { style: styles.sectionCount }, `${(skills ?? []).length}`),
+              h('span', { style: styles.sectionCount }, `${merged.length}`),
               h('button', {
                 type: 'button',
                 style: overview === null ? { ...styles.quiet, ...styles.quietDisabled } : styles.quiet,
                 disabled: overview === null,
                 onClick: startCreate,
               }, `+ ${t('newSkill')}`)),
-            skillsError !== ''
-              ? (skillRows.length === 0
-                ? h('p', { style: styles.error, role: 'alert' }, t('skillsError', { error: skillsError }))
-                : h('div', { style: styles.list },
-                  h('div', { style: styles.list }, skillRows),
-                  h('p', { style: styles.error, role: 'alert' }, t('skillsError', { error: skillsError }))))
-              : skills === null
+            overview === null
+              ? (skillsError === ''
                 ? h('p', { style: styles.hint }, t('loading'))
-                : skillRows.length === 0
+                : h('p', { style: styles.error, role: 'alert' }, t('skillsError', { error: skillsError })))
+              : h('div', { style: styles.list },
+                merged.length === 0
                   ? h('p', { style: styles.hint }, t('noSkills'))
-                  : h('div', { style: styles.list }, skillRows))
+                  : h('div', { style: styles.list }, skillRows),
+                skillsError === ''
+                  ? null
+                  : h('p', { style: styles.error, role: 'alert' }, t('skillsError', { error: skillsError }))))
 
           let content = null
           if (mode === 'editor' && editor !== null) {

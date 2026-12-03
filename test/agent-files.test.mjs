@@ -14,10 +14,12 @@ import {
   contextOf,
   createSkill,
   directoriesBetween,
+  discoverSkills,
   findProjectRoot,
   instructionCandidates,
   isWritablePath,
   overviewOf,
+  parseFrontmatter,
   readAgentFile,
   skillTemplate,
   versionOf,
@@ -189,4 +191,64 @@ test("an unknown skill root falls back to the first provider root", async () => 
   }, environment);
   assert.equal(created.source, "project-dsh");
   assert.equal(created.path, join(project, ".dsh", "skills", "fallback-skill", "SKILL.md"));
+});
+
+test("frontmatter reads plain, quoted and folded-block values", () => {
+  const folded = [
+    "---",
+    "name: sweep-orchestrator",
+    "description: >",
+    "  Orchestrate parameter sweeps",
+    "  and convergence tests.",
+    "allowed-tools: Bash, Read",
+    "---",
+    "",
+    "# Body",
+  ].join("\n");
+  assert.deepEqual(parseFrontmatter(folded), {
+    name: "sweep-orchestrator",
+    description: "Orchestrate parameter sweeps and convergence tests.",
+    "allowed-tools": "Bash, Read",
+  });
+  assert.equal(parseFrontmatter('---\nname: "x"\n---\n').name, "x");
+  assert.deepEqual(parseFrontmatter("# no frontmatter\n"), {});
+});
+
+test("discoverSkills finds directory bundles and flat files under the scanned roots", async () => {
+  const nested = join(project, ".agents", "skills", "sweep-orchestrator");
+  await mkdir(nested, { recursive: true });
+  await writeFile(join(nested, "SKILL.md"), [
+    "---",
+    "name: sweep-orchestrator",
+    "description: >",
+    "  Orchestrate sweeps",
+    "  and convergence tests.",
+    "---",
+    "",
+    "# Sweep",
+  ].join("\n"), "utf8");
+  await writeFile(join(project, ".agents", "skills", "flat-skill.md"), "---\nname: flat-skill\ndescription: Flat file\n---\n", "utf8");
+  await writeFile(join(project, ".agents", "skills", "broken.md"), "---\nname: broken\n---\n", "utf8");
+
+  const context = await contextOf(workspace, environment);
+  const rows = await discoverSkills(context);
+  const sweep = rows.find((row) => row.name === "sweep-orchestrator");
+  assert.ok(sweep !== undefined);
+  assert.equal(sweep.source, "project-agents");
+  assert.equal(sweep.path, join(nested, "SKILL.md"));
+  assert.equal(sweep.description, "Orchestrate sweeps and convergence tests.");
+  assert.equal(sweep.valid, true);
+
+  const flat = rows.find((row) => row.name === "flat-skill");
+  assert.equal(flat.path, join(project, ".agents", "skills", "flat-skill.md"));
+
+  const broken = rows.find((row) => row.name === "broken");
+  assert.equal(broken.valid, false, "a skill without a description is reported but marked invalid");
+  assert.deepEqual(rows.map((row) => row.name), [...rows.map((row) => row.name)].sort());
+});
+
+test("the overview carries the skills found on disk", async () => {
+  const overview = await overviewOf(workspace, environment);
+  assert.ok(overview.skills.some((row) => row.name === "sweep-orchestrator"));
+  assert.ok(overview.skills.some((row) => row.name === "new-skill"), "a skill created earlier is discovered too");
 });

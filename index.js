@@ -16,7 +16,7 @@
  * `@deepseek-ai/dsh-skill-filesystem` (skill roots and their rank order).
  * Writes stay inside the workspace, its project root, and the two user homes.
  */
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
@@ -36,6 +36,10 @@ const ROUTE = "/agent-files/api";
 const MAX_SOURCE_BYTES = 2 * 1024 * 1024;
 /** Largest request body accepted, in bytes. */
 const MAX_REQUEST_BYTES = 8 * 1024 * 1024;
+/** Largest SKILL.md this panel parses for its name and description, in bytes. */
+const MAX_SKILL_BYTES = 65536;
+/** The kebab-case name grammar a skill must satisfy. */
+const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 
 /**
  * The harness configuration home.
@@ -194,6 +198,82 @@ export function skillRootsOf(options) {
 }
 
 /**
+ * Read the YAML frontmatter fields a skill declares, without pulling in a YAML
+ * parser: flat `key: value` lines, quoted scalars, and the `>`/`|` block
+ * scalars the skill files use for multi-line descriptions.
+ * @param {string} text - the SKILL.md text.
+ * @returns the frontmatter fields, or an empty object when there is none.
+ */
+export function parseFrontmatter(text) {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/u.exec(String(text ?? ""));
+  if (match === null) return {};
+  const lines = match[1].split(/\r?\n/u);
+  const fields = {};
+  for (let index = 0; index < lines.length; index += 1) {
+    const field = /^([A-Za-z][A-Za-z0-9_-]*):(.*)$/u.exec(lines[index]);
+    if (field === null) continue;
+    const key = field[1];
+    let value = field[2].trim();
+    if (/^[>|][+-]?$/u.test(value)) {
+      const folded = value.startsWith(">");
+      const parts = [];
+      let cursor = index + 1;
+      while (cursor < lines.length && (/^\s/u.test(lines[cursor]) || lines[cursor].trim() === "")) {
+        parts.push(lines[cursor].trim());
+        cursor += 1;
+      }
+      index = cursor - 1;
+      value = folded ? parts.join(" ").replace(/\s+/gu, " ").trim() : parts.join("\n").trim();
+    } else {
+      value = value.replace(/^(['"])([\s\S]*)\1$/u, "$2").trim();
+    }
+    fields[key] = value;
+  }
+  return fields;
+}
+
+/**
+ * The skills that exist on disk under the roots the session scans. This is the
+ * filesystem truth the panel edits; whether the session catalog actually lists
+ * one is the Client's separate question.
+ * @param {{ cwd: string, projectRoot?: string, dshHome: string, agentsHome: string }} options - discovery inputs.
+ * @returns skill rows sorted by name, nearest root winning a duplicate name.
+ */
+export async function discoverSkills(options) {
+  const rows = [];
+  const seen = new Set();
+  for (const root of skillRootsOf(options)) {
+    const entries = await readdir(root.path, { withFileTypes: true }).catch(() => undefined);
+    if (entries === undefined) continue;
+    for (const entry of entries) {
+      const path = entry.isDirectory()
+        ? join(root.path, entry.name, SKILL_FILE)
+        : entry.isFile() && entry.name.endsWith(".md") ? join(root.path, entry.name) : undefined;
+      if (path === undefined) continue;
+      const info = await stat(path).catch(() => undefined);
+      if (info?.isFile() !== true) continue;
+      const text = info.size > MAX_SKILL_BYTES ? "" : await readFile(path, "utf8").catch(() => "");
+      const front = parseFrontmatter(text);
+      const fallback = entry.name.replace(/\.md$/u, "");
+      const name = typeof front.name === "string" && front.name !== "" ? front.name : fallback;
+      if (seen.has(name)) continue;
+      seen.add(name);
+      const valid = SKILL_NAME.test(name)
+        && typeof front.description === "string" && front.description.trim() !== "";
+      rows.push({
+        name,
+        path,
+        description: typeof front.description === "string" ? front.description.trim() : "",
+        source: root.source,
+        root: root.path,
+        valid,
+      });
+    }
+  }
+  return rows.sort((left, right) => left.name.localeCompare(right.name));
+}
+
+/**
  * Resolve one workspace's discovery inputs.
  * @param {string} cwd - the session working directory.
  * @param {Record<string, string | undefined>} environment - process environment.
@@ -226,7 +306,8 @@ export async function overviewOf(cwd, environment = process.env) {
   for (const root of skillRootsOf(context)) {
     skillRoots.push({ ...root, exists: await pathExists(root.path) });
   }
-  return { ...context, instructions, skillRoots };
+  const skills = await discoverSkills(context);
+  return { ...context, instructions, skillRoots, skills };
 }
 
 /**
@@ -320,9 +401,6 @@ export async function writeAgentFile(path, content, options = {}) {
   const written = await stat(target);
   return { path: target, bytes: written.size, version: versionOf(written) };
 }
-
-/** The kebab-case name grammar a skill must satisfy. */
-const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 
 /**
  * Compose a new skill's `SKILL.md`. The frontmatter carries exactly the fields

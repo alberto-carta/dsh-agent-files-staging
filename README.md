@@ -7,11 +7,14 @@ everything the current workspace loads for the agent:
 - the **AGENTS.md chain** — the user-global file in `$DSH_HOME` and
   `$DSH_AGENTS_HOME`, then `AGENTS.md`, `CLAUDE.md`, `AGENTS.local.md` and
   `CLAUDE.local.md` from the project root down to the workspace directory;
-- the **skills** of this session — the catalog the session resolves, including
-  bundled and preset skills, with the instruction file of each.
+- the **skills** — every `<name>/SKILL.md` and flat `<name>.md` under the scanned
+  skill roots, each marked **loaded** or **not listed** by the session catalog,
+  plus catalog entries that have no local file (bundled and preset skills).
 
-Every row shows its path, a scope badge (`workspace`, `project`, `user`,
-`bundled`) and two actions:
+Existing instruction files are listed; the candidates that do not exist yet are
+folded under a **not created yet (n)** disclosure, so the list opens on what the
+workspace actually loads. Every row shows its path, a scope badge (`workspace`,
+`project`, `user`, `bundled`) and two actions:
 
 | Action | What it does |
 |---|---|
@@ -22,7 +25,7 @@ Every row shows its path, a scope badge (`workspace`, `project`, `user`,
 | **Reload from disk** | Offered after a detected concurrent edit; **Overwrite anyway** is the explicit alternative. |
 
 The header carries a **Refresh** button that re-reads the instruction chain and
-re-asks the session's skill catalog. The subtitle always names the workspace the
+both halves of the skill view. The subtitle always names the workspace the
 panel is describing. The Skills section carries **New skill**, which writes
 `<location>/<name>/SKILL.md` with the frontmatter the filesystem skill provider
 parses, waits for the catalog to list it, then returns to the list with the new
@@ -69,6 +72,15 @@ A row does not reflect a profile that reconfigures
 - A save marks the buffer clean only when the text sent is still the text on
   screen, and the textarea is read-only while the write is in flight.
 
+## Why skills are read twice
+
+The panel lists skills from the filesystem and marks each one with the session
+catalog's answer, instead of showing the catalog alone. The catalog only reports
+user-invocable skills that its provider registered, so a file that exists but is
+not (or not yet) listed would otherwise be invisible — and it is exactly that
+file the user wants to fix. A file whose frontmatter the loader will reject is
+shown with an `invalid frontmatter` marker instead of being hidden.
+
 ## Known limitations
 
 - The version guard compares modification time and size, so a same-size write
@@ -84,7 +96,7 @@ A row does not reflect a profile that reconfigures
 ## Verify
 
 ```sh
-npm test          # 19 tests: unit discovery/confinement/version/skill cases,
+npm test          # 22 tests: unit discovery/confinement/version/skill cases,
                   # then route integration cases driven through apply()
 ```
 
