@@ -75,7 +75,9 @@ A row does not reflect a profile that reconfigures
 ## Why skills are read twice
 
 The panel lists skills from the filesystem and marks each one with the session
-catalog's answer, instead of showing the catalog alone. The catalog only reports
+catalog's answer, instead of showing the catalog alone. The marker is decided
+only when the catalog reports at least one skill: a catalog that answers with an
+empty list leaves the marker off rather than claiming a working skill is unlisted. The catalog only reports
 user-invocable skills that its provider registered, so a file that exists but is
 not (or not yet) listed would otherwise be invisible — and it is exactly that
 file the user wants to fix. A file whose frontmatter the loader will reject is

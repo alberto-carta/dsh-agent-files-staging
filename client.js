@@ -876,9 +876,13 @@ window.__ModuleLoader__.load({
           const catalog = skills
           const listedNames = new Set((catalog ?? []).map((skill) => skill.name))
           const onDisk = overview?.skills ?? []
+          // The catalog is the authority on what the session loads, so an absent
+          // name only counts against a catalog that actually reported something;
+          // an empty or failed catalog leaves the marker undecided.
+          const catalogUsable = catalog !== null && catalog.length > 0
           const merged = onDisk.map((row) => ({
             ...row,
-            listed: catalog === null ? undefined : listedNames.has(row.name),
+            listed: catalogUsable ? listedNames.has(row.name) : undefined,
           }))
           for (const skill of catalog ?? []) {
             if (onDisk.some((row) => row.name === skill.name)) continue
