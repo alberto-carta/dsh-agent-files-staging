@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Agent files",
+    "description": "Adds a control beside the composer's Add files button that lists the AGENTS.md files this workspace loads and the skills the session can load, with open, edit, refresh and new-skill actions."
+  }
+}

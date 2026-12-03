@@ -1,0 +1,3 @@
+- insert:
+    - id: agent-files
+      name: '@local/agent-files'

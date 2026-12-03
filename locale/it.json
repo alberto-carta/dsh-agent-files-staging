@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "File degli agenti",
+    "description": "Aggiunge un controllo accanto al pulsante Allega file del composer: elenca gli AGENTS.md caricati dal workspace e le skill caricabili dalla sessione, con apertura, modifica, aggiornamento e creazione di una nuova skill."
+  }
+}

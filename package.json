@@ -1,0 +1,40 @@
+{
+  "name": "@local/agent-files",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A composer control beside Add files that lists the AGENTS.md files and skills this workspace loads, with open, edit, refresh and create-skill actions.",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "README.md",
+    "icon.svg",
+    "test"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-skill"
+      ]
+    }
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/agent-files.test.mjs"
+  }
+}
