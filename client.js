@@ -128,6 +128,7 @@ window.__ModuleLoader__.load({
       buttonActive: { outline: '1px solid var(--dsw-alias-border-l2)' },
       panel: {
         position: 'fixed', zIndex: 70, display: 'flex', flexDirection: 'column',
+        pointerEvents: 'auto',
         borderRadius: '14px', overflow: 'hidden', outline: 'none',
         border: '1px solid var(--dsw-alias-border-l1)', background: 'var(--dsw-alias-bg-overlay)',
         boxShadow: '0 12px 32px color-mix(in srgb, var(--dsw-alias-label-primary) 16%, transparent)',
@@ -891,7 +892,9 @@ window.__ModuleLoader__.load({
                   onClick: startCreate,
                 }, `+ ${t('newSkill')}`)),
               skills === null
-                ? h('p', { style: styles.hint }, t('loading'))
+                ? (skillsError === ''
+                  ? h('p', { style: styles.hint }, t('loading'))
+                  : h('p', { style: styles.hint, role: 'alert' }, t('skillsError', { error: skillsError })))
                 : skillRows.length === 0
                   ? h('p', { style: styles.hint }, t('noSkills'))
                   : h('div', { style: styles.list }, skillRows),
