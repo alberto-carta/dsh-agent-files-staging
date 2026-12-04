@@ -21,6 +21,7 @@ workspace actually loads. Every row shows its path, a scope badge (`workspace`,
 | **Open** | Opens the file in the right sidebar's preview tab. |
 | **Edit** | Opens a built-in editor in the popover; **Save** writes the file back. |
 | **Create** | On a missing candidate row (workspace files and the two user-global `AGENTS.md`), opens the editor on an empty buffer; saving creates the file. |
+| **+** | On a skill row, inserts `/name ` at the composer caret, so the next message asks for that skill. |
 | **Discard changes** | In the editor, arms on the first press and reloads the file from disk on the second. |
 | **Reload from disk** | Offered after a detected concurrent edit; **Overwrite anyway** is the explicit alternative. |
 
@@ -57,6 +58,10 @@ These mirror the shipped defaults, so the list is what the session really loads:
 - Skill roots: `<project>/.dsh/skills`, `<project>/.agents/skills`,
   `<dshHome>/skills`, `<agentsHome>/skills`.
 
+The **+** action writes into the composer, so it is unavailable while the panel
+shows an editor with unsaved text; the token is still inserted, and the panel
+stays open so nothing typed is lost.
+
 A row does not reflect a profile that reconfigures
 `@deepseek-ai/dsh-agent-instructions` (`instructionFileCandidates`,
 `projectRootMarkers`) or adds `customSkillDirs` to
@@ -71,6 +76,20 @@ A row does not reflect a profile that reconfigures
   buffer. `Tab` cycles inside the card and focus returns to the trigger on close.
 - A save marks the buffer clean only when the text sent is still the text on
   screen, and the textarea is read-only while the write is in flight.
+
+## Mentioning a skill in a prompt
+
+The composer already has the keyboard path, shipped with the Web client: type
+`/` anywhere in the draft (start, or after a space) and the menu lists the
+session's commands and skills; filter by typing, move with the arrow keys or the
+mouse, and `Tab`/`Enter` inserts `/name `. `Escape` leaves the menu.
+
+The **+** on a skill row is the mouse path to the same token. Both produce a
+plain `/name` gesture, which the Host recognizes anywhere in the sentence (a
+whitespace-bounded token, so `/usr/bin` is not a gesture) and answers by loading
+that skill's body into the step — that is the guarantee, not a suggestion in the
+text. A skill the session does not list yet uses the same token but resolves to
+nothing, so its **+** is disabled.
 
 ## Why skills are read twice
 

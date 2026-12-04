@@ -47,6 +47,10 @@ window.__ModuleLoader__.load({
       badgeWorkspace: 'workspace',
       loaded: 'loaded',
       notLoaded: 'not listed',
+      addToPrompt: 'Add this skill to the prompt',
+      notLoadedHint: 'The session does not list this skill yet, so the mention would not load it.',
+      insertFailed: 'Could not insert into the composer.',
+      added: 'Added /{name} to the prompt.',
       invalidSkill: 'invalid frontmatter',
       missingSection: 'not created yet',
       noInstructions: 'No AGENTS.md file is loaded for this workspace yet.',
@@ -107,6 +111,10 @@ window.__ModuleLoader__.load({
       badgeWorkspace: 'workspace',
       loaded: 'caricata',
       notLoaded: 'non elencata',
+      addToPrompt: 'Aggiungi questa skill al prompt',
+      notLoadedHint: 'La sessione non elenca ancora questa skill: la menzione non la caricherebbe.',
+      insertFailed: 'Impossibile inserire nel composer.',
+      added: 'Aggiunto /{name} al prompt.',
       invalidSkill: 'frontmatter non valido',
       missingSection: 'non ancora creati',
       noInstructions: 'Nessun AGENTS.md è caricato per questo workspace.',
@@ -329,6 +337,7 @@ window.__ModuleLoader__.load({
       const launcher = {
         state,
         dismiss: null,
+        insert: null,
         emit() {
           for (const listener of [...listeners]) listener()
         },
@@ -420,7 +429,15 @@ window.__ModuleLoader__.load({
           let error = ''
           for (let index = 0; index < attempts; index += 1) {
             try {
-              const value = await skills.list({ sessionId })
+              // The generated Remote answers `{ ok, value }`; tolerate a bare value.
+              const result = await skills.list({ sessionId })
+              if (result !== null && typeof result === 'object' && result.ok === false) {
+                error = String(result.error?.message ?? result.error?.code ?? 'the skill catalog is unavailable')
+                break
+              }
+              const value = result !== null && typeof result === 'object' && result.ok === true
+                ? result.value
+                : result
               items = Array.isArray(value?.skills) ? value.skills : []
               error = ''
             } catch (caught) {
@@ -444,6 +461,26 @@ window.__ModuleLoader__.load({
             ? undefined
             : snapshot?.byId?.[sessionId]?.cwd))
           const state = useLauncher(launcher)
+          // The panel lives in the frame-wide overlay, which carries no composer
+          // face: the control hands it the input actions it does receive.
+          const actionsRef = React.useRef(null)
+          actionsRef.current = props !== null && typeof props.inputActions === 'object' ? props.inputActions : null
+          React.useEffect(() => {
+            const insert = (name) => {
+              const actions = actionsRef.current
+              if (actions === null || typeof name !== 'string' || name === '') return false
+              try {
+                const span = actions.captureInsertion()
+                return actions.insertText(`/${name} `, span) === true
+              } catch {
+                return false
+              }
+            }
+            launcher.insert = insert
+            return () => {
+              if (launcher.insert === insert) launcher.insert = null
+            }
+          }, [launcher])
           if (sessionId === undefined || cwd === undefined || cwd === '') return null
           const active = state.open && state.sessionId === sessionId
           return h('button', {
@@ -779,6 +816,21 @@ window.__ModuleLoader__.load({
             }
           }
 
+          // The `/name` token is a whitespace-bounded gesture the Host resolves
+          // anywhere in the sentence, so inserting it at the caret already makes
+          // the agent load the skill body.
+          const addToPrompt = (name) => {
+            if (typeof launcher.insert !== 'function' || launcher.insert(name) !== true) {
+              setStatus(t('insertFailed'))
+              return
+            }
+            if (dirty) {
+              setStatus(t('added', { name }))
+              return
+            }
+            launcher.close()
+          }
+
           const openResource = (path) => {
             if (sessionId === undefined) return
             try {
@@ -903,6 +955,7 @@ window.__ModuleLoader__.load({
 
           const skillRows = merged.map((skill) => {
             const path = skill.path
+            const insertable = skill.listed !== false && typeof skill.name === 'string' && skill.name !== ''
             const state = skill.listed === true
               ? { text: t('loaded'), color: 'var(--dsw-alias-state-success-primary)' }
               : skill.listed === false
@@ -923,6 +976,17 @@ window.__ModuleLoader__.load({
                 path === undefined ? skill.description : pathLabel(path))),
             h('div', { style: styles.rowActions },
               state === null ? null : h('span', { style: { ...styles.state, color: state.color } }, state.text),
+              h('button', {
+                type: 'button',
+                style: insertable ? styles.quiet : { ...styles.quiet, ...styles.quietDisabled },
+                disabled: !insertable,
+                title: insertable ? t('addToPrompt') : t('notLoadedHint'),
+                'aria-label': t('addToPrompt'),
+                'data-agent-files-insert': skill.name,
+                onClick: () => {
+                  if (insertable) addToPrompt(skill.name)
+                },
+              }, '+'),
               h('button', {
                 type: 'button',
                 style: path === undefined ? { ...styles.quiet, ...styles.quietDisabled } : styles.quiet,
